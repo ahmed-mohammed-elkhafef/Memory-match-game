@@ -1,1 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.idea/
+.vscode/
+.DS_Store
 Memory Match Game.pdf
+project_setup.py
