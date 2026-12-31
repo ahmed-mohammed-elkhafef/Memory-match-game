@@ -1,59 +1,26 @@
 # Memory Match Game — AI Usage Log
 
-**28 December 2026 · ChatGPT · Requirements, design, and project setup**
+**ChatGPT**
 
-This log records my initial ideas, the feedback I used, and my design and setup decisions. Code examples discussed during the review served as learning material.
+## Requirements and design
 
-## 1. Requirements review
+| What I asked | What I used | What I decided or changed |
+| --- | --- | --- |
+| After reading the brief, I asked what I might have missed. | The review highlighted the first valid click, pending mismatches during restart, and saving completed games only. | I added these cases to my test plan. After clarifying the requirement, I chose to demonstrate the core with pytest and dropped the playable CLI from my plan. |
+| I asked for a review of my seven classes, including Game, Board, and Card. | ChatGPT pointed out that two stored pair counters could disagree. | I added GameStatistics to my design. It will store remaining pairs and calculate matched pairs from the total. |
+| I proposed a 2D board and selecting cards by ID. How should shuffling work? | Shuffling a nested list directly moves whole rows. | I kept my standalone shuffle function and chose to shuffle a flat list of distinct card objects before assigning position IDs and building the rows. |
+| How can the timer update every second until the last match? | I learned how to measure elapsed time with `time.monotonic()`. | I assigned time tracking to GameStatistics and the once-per-second display refresh to the GUI. |
+| Would my scoring rule work if deductions lowered the score and the lowest score won? | A worked example showed that slow play would win. | I switched to highest score first and proposed capped penalty bands for time and attempts. The thresholds are still undecided. |
+| Should names determine the order when score, time, and attempts are equal? | I used the explanation of competition ranking. | I chose shared ranks with alphabetical display within each tie. Two players tied for first are followed by third place. |
 
-I read the project brief and asked ChatGPT to check for requirements I might have missed. The review highlighted the first-click timer, saving only completed games, handling a restart during a pending mismatch, and the tagged core release. I chose to build a playable CLI first and add the required GUI using the same game logic.
+## Learning and testing
 
-## 2. My original class design
+I asked for Python Enum exercises outside the game and practiced state transitions with a download example using `Enum`, `auto()`, and `@unique`. I chose separate enums for card state, game status, and selection results.
 
-I proposed seven classes and asked for feedback on their responsibilities.
+I proposed JSON storage and pytest assertions to avoid repeating manual checks. I used the explanation of regression testing to plan repeatable checks for missing and corrupted result files.
 
-| Class | My original design |
-| --- | --- |
-| Player | Store the name and validate it in `set_name()`. |
-| Card | Store an ID, value, and state. Reveal, hide, or mark the card as matched. |
-| Board | Generate pairs, arrange cards, retrieve a card, and reset the board. |
-| Game | Manage selections, matches, attempts, timing, score, and completion. |
-| StorageManager | Save and load results. |
-| Leaderboard | Sort results and retrieve rankings. |
-| GameResult | Hold the player's name, difficulty, attempts, time, and final score. |
+## Repository and environment
 
-I also proposed standalone functions for the main menu, scoring, and shuffling. ChatGPT pointed out that storing both pair counts could let them disagree. I chose to add an eighth class, `GameStatistics`, store remaining pairs, and calculate matched pairs from the total. Restarting a game will reset both the board and statistics.
+I asked for a PowerShell script to reorganize my existing repository and add image and sound folders. I ran the generated script, located the backup outside the repository, and checked the new structure. The layout separates game logic, persistence, interfaces, and utilities.
 
-## 3. Board and card selection
-
-I chose a 2D list, separate objects for matching cards, and IDs for selections. ChatGPT explained that shuffling a nested list directly only rearranges rows. I decided to shuffle a flat list, assign IDs by position, then build the rows. I kept my standalone shuffle function for reuse.
-
-I wanted invalid choices to explain why the player should try again. I accepted the suggestion to use enums for card states, game status, and selection results. The interface will display the reason returned by the game. I also requested separate Python Enum exercises to learn the basics.
-
-## 4. Live timer
-
-I asked for a timer that updates every second, even while the player is typing. ChatGPT explained how to measure elapsed time with `time.monotonic()`. I chose to let statistics track time from the first valid selection through the last match. The interface will refresh the display. The CLI refresh method is still open.
-
-## 5. Scoring
-
-I originally proposed deducting points from a fixed score and ranking the lowest score first. ChatGPT showed that this would reward slower play. I switched to highest score first and proposed capped penalty bands for time and attempts. I want players in the same band to receive the same penalty. Exact thresholds and difficulty adjustments still need testing.
-
-## 6. Storage and testing
-
-I suggested JSON and pytest assertions so I could rerun checks after changes. ChatGPT explained regression testing and suggested temporary files for storage tests. I chose JSON for completed results and pytest for repeatable checks, including missing or corrupted files.
-
-## 7. Leaderboard ties
-
-I asked whether names should decide the order when score, time, and attempts all match within a difficulty. I adopted ChatGPT's suggestion to share ranks and use case-insensitive alphabetical order for display. Two players tied for first place are followed by third place. Identical names keep their recording order.
-
-## 8. Documentation
-
-I asked ChatGPT to draft this log from the first review and revised the requested format to include my original ideas alongside the suggestions I accepted or changed.
-
-## 9. Repository structure and GUI assets
-
-I already had a Git repository with a different layout. I asked ChatGPT for a PowerShell script to reorganize it and requested folders for GUI images and sounds. I used the generated script to back up the old files outside the repository and create separate packages for game logic, persistence, interfaces, and utilities. I located the backup and shared the directory tree for review.
-
-## 10. Python environment and Git checks
-
-I asked for setup guidance for Windows and VS Code. I activated a virtual environment and confirmed Python 3.12.9 and pytest 9.2.0 were available. I shared my Git status for review. When `data/.gitkeep` did not appear among the new files, I used the suggested Git commands to confirm it was already tracked. No change to the ignore rules was needed for that file.
+I used setup instructions for Windows and VS Code to activate a virtual environment and verify Python 3.12.9 and pytest 9.2.0. When `data/.gitkeep` was missing from the untracked files list, I ran the suggested Git checks and confirmed Git already tracked it. I left the ignore rules for that file unchanged.
