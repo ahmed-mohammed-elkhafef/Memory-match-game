@@ -24,3 +24,153 @@ I proposed JSON storage and pytest assertions to avoid repeating manual checks. 
 I asked for a PowerShell script to reorganize my existing repository and add image and sound folders. I ran the generated script, located the backup outside the repository, and checked the new structure. The layout separates game logic, persistence, interfaces, and utilities.
 
 I used setup instructions for Windows and VS Code to activate a virtual environment and verify Python 3.12.9 and pytest 9.2.0. When `data/.gitkeep` was missing from the untracked files list, I ran the suggested Git checks and confirmed Git already tracked it. I left the ignore rules for that file unchanged.
+
+## enums.py
+
+**My implementation.** I wrote CardState, GameStatus, and SelectionResult. I used MATCHED and NOT_MATCHED for the two possible outcomes of a pair comparison.
+
+**ChatGPT review.** ChatGPT confirmed that the three card states cover the game mechanics, flagged the spelling of PLAYYING and the unused IntEnum import, and asked what WAITING represents. It also asked how the interface would distinguish a first valid pick, a rejected pick, and a mismatch if every selection returns a SelectionResult.
+
+**My clarification and changes.** I clarified that WAITING covers the delay before two mismatched cards are hidden. I removed the unused IntEnum import and expanded SelectionResult to cover the first pick and rejected selections.
+
+**Follow-up review.** ChatGPT flagged PLAYYING and SELCET_IN_WAITING and asked which selection would return NOT_MATCHED_CARD instead of FIRST_CARD, MATCHED, or NOT_MATCHED.
+
+**My clarification.** I explained that NOT_MATCHED_CARD meant the second card did not match the first. I asked how MATCHED_CARD differed from MATCHED.
+
+**Review finding.** ChatGPT identified two names for the same mismatch and explained the difference between selecting an already matched card and forming a new pair.
+
+**My implementation request (translated from Arabic)**
+
+```text
+Now that we've clarified the card selection logic, please clean up the enum names,
+fix the spelling mistakes, add docstrings, and send me the revised code.
+```
+
+**AI-generated code.** ChatGPT revised my enums.py, corrected spelling, renamed members, and added module and class docstrings. It consolidated both mismatch names into PAIR_MISMATCHED and distinguished CARD_ALREADY_MATCHED from PAIR_MATCHED.
+
+## config.py
+
+**My design.** The player selects a difficulty. The difficulty dictionary stores rows and columns for each level. Card and pair totals follow from those dimensions.
+
+**AI assistance.** ChatGPT checked the three board sizes against FR03 and clarified which values are derived. The scoring thresholds were initially open and are now provisional for playtesting.
+
+**My decision.** After ChatGPT compared string, integer, and enum keys, I chose strings because players select a predefined difficulty without typing its name.
+
+**My design decisions.** I chose nested dictionaries for readability. Each DIFFICULTY_SETTINGS entry holds rows, columns, and initial_score. I confirmed starting scores of 1000, 1500, and 2000 for Easy, Medium, and Hard. I wanted smaller deductions on Easy, more room for extra attempts, and larger deductions after that allowance.
+
+**AI assistance and my choices.** When I raised the issue of three nested dictionaries, ChatGPT suggested separate tables of whole percentages. I adopted these provisional bands for playtesting. TIME_PENALTIES uses 5%, 10%, and 15% at 60, 120, and 180 seconds. ATTEMPT_PENALTIES uses 10%, 20%, and 30% at 5, 10, and 15 attempts beyond the pair count. For each table, scoring.py applies only the highest applicable band to the initial score.
+
+**Configuration scope.** I chose a 1500 ms mismatch delay and a maximum name length of 15. I agreed to centralize constants and paths, including data/results.json, in config.py. Functions, classes, validation, and game logic stay outside this module.
+
+**My implementation.** I wrote the configuration dictionaries and constants, using cols for the column count, name limits of 3 and 15, and './data/results.json' for the results path.
+
+**Review findings.** ChatGPT checked the dimensions and penalty tables against the design. It flagged that a reader expecting columns would raise KeyError and that resolving the relative path from different working directories could lead to different results files. No code changes were made during review.
+
+**My implementation request (translated from Arabic)**
+
+```text
+Please get my approval before updating the AI usage log.
+
+Improve the variable names and add comments or docstrings where helpful.
+Use pathlib.Path or os.path so the results file always points to data/results.json
+under the project root, regardless of where the program starts.
+```
+
+**AI-generated changes.** At my request, ChatGPT renamed `cols` to `columns`, added a module docstring and explanatory comments, and used `pathlib.Path` to resolve `data/results.json` from the project root using the location of `config.py`.
+
+**Verification.** ChatGPT imported the revised module from two working directories and confirmed that both resolved to the same results path. It also checked the board dimensions, starting scores, penalty tables, mismatch delay, and name limits against my original values.
+
+## player.py and tests/test_player.py
+
+**My design.** I chose a read-only name, a private method that returns the validated name, and a shared counter for anonymous players. I chose to normalize names before checking the 3–15 character limit, collect all applicable validation errors in one exception, and let the GUI handle retries. I assigned counter persistence to the leaderboard for later implementation.
+
+**AI assistance.** ChatGPT explained the design options and drafted the prompt from my decisions. I submitted the following prompt for implementation.
+
+**My implementation prompt (verbatim)**
+
+```text
+Implement the following two files:
+
+1. memory_match/core/player.py
+2. tests/test_player.py
+
+Keep the implementation simple, readable and beginner-friendly.
+Use English names, type hints and simple docstrings.
+Do not add any features beyond the following requirements.
+
+Player Class:
+
+- Create a Player class with a private __name attribute.
+- Make the name parameter optional.
+- Use a read-only @property to access the name.
+- Do not allow changing the name after initialization.
+- Create a private __set_name() method that validates,
+  normalizes and returns the name.
+- Assign the returned name inside __init__().
+- Create a private __generate_name() method for automatic names.
+- Implement __str__() to return the player's name.
+
+Name Validation:
+
+- Import MIN_NAME_LENGTH and MAX_NAME_LENGTH from
+  memory_match.config.
+- Accept English letters and spaces only.
+- Remove leading and trailing spaces.
+- Replace multiple internal spaces with one space.
+- Convert the name to title case.
+- Validate the length after normalization.
+- Raise TypeError for non-string inputs except None.
+- Raise ValueError for invalid length or characters.
+- Use specific error messages.
+- Collect all applicable validation errors and raise
+  them together in a single ValueError.
+
+Automatic Naming:
+
+- Generate an automatic name when the name is missing,
+  None, empty or contains only whitespace.
+- Use the format "Anonymous 1", "Anonymous 2", and so on.
+- Use a class attribute as a shared counter.
+- Increment the counter only when generating automatic names.
+- Exclude automatic names from user-name validation.
+- Counter persistence will be handled later by the Leaderboard.
+- Do not implement JSON or file handling in this class.
+
+Testing:
+
+- Use pytest.
+- Use pytest.mark.parametrize with descriptive ids
+  for similar test cases.
+- Use pytest.raises with match to verify exception
+  types and messages.
+- Test private methods indirectly through the public interface.
+
+Cover the following cases:
+
+- Valid player creation.
+- Read-only name property.
+- String representation.
+- Automatic name generation.
+- Counter increment behavior.
+- Minimum length boundaries: 2, 3 and 4 characters.
+- Maximum length boundaries: 14, 15 and 16 characters.
+- Leading and trailing spaces.
+- Multiple internal spaces.
+- Title case normalization.
+- Arabic letters, numbers, special characters,
+  underscores and hyphens.
+- Invalid input types including integers, booleans and lists.
+- Multiple validation errors together.
+
+Do not implement persistence tests yet.
+
+Do not implement GUI, Game, GameResult or Leaderboard.
+Do not modify any other files.
+Return both files separately.
+```
+
+**AI implementation and review.** ChatGPT generated both files and ran the initial 24 tests. All passed. During review, ChatGPT found that splitting on literal spaces left tabs and newlines in nonblank names. It also pointed out that the counter test used `monkeypatch` to reset an internal attribute.
+
+**My review decisions.** I chose to normalize all whitespace and check relative numbering through the public `name` property. This lets the test run from any counter value. It does not verify the initial number.
+
+**AI revisions and verification.** After I approved the changes, ChatGPT updated normalization, removed `monkeypatch`, and added four whitespace cases. All 28 tests passed in both runs, first with a fresh counter and then after creating 12 anonymous players.
