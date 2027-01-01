@@ -245,3 +245,50 @@ Keep the implementation simple and do not add extra features.
 **My decision.** The board supplies the image names, so I chose to keep only the string type check, whitespace trimming and the non-empty requirement.
 
 **AI revisions and verification.** ChatGPT removed `PureWindowsPath` and replaced eight rejection cases with three tests confirming that extensions and path separators survive trimming. All 30 revised tests passed.
+
+## shuffle.py and tests/test_shuffle.py
+
+### Phase 1 — Design
+
+**My design.** I chose a standalone function that returns a shuffled shallow copy of a list with at least two elements. The board supplies a flat list of distinct card objects and assigns position IDs after shuffling.
+
+**AI assistance and my choice.** ChatGPT compared fixed seeds with checking for different orders across repeated random runs. I chose fixed seeds because each expected order is reproducible in the test environment. Repeated random runs can produce the same order by chance. Neither approach proves statistical uniformity.
+
+### Phase 2 — Implementation
+
+**My final implementation prompt, including the approved revision**
+
+```text
+Implement memory_match/utils/shuffle.py and tests/test_shuffle.py.
+
+Create get_shuffled_list(items) with type hints and a clear docstring.
+Raise TypeError for non-list inputs and ValueError for lists with fewer
+than two elements. Provide descriptive exception messages.
+Use random.shuffle() on a shallow copy and return it. Preserve the
+original list, element frequencies and object references. Keep the
+function independent of Card, Board and game logic. Never seed it.
+
+Use pytest, assertions and pytest.mark.parametrize where appropriate.
+Verify that the result is a new list, the input stays unchanged, and
+length, frequencies, duplicates and object references are preserved.
+Cover exactly two elements, empty lists, singletons and invalid types.
+
+Use random.seed() only in tests. Parameterize the fixed-seed test with
+42, 10 and 7. Check the known expected order for each seed and verify
+that resetting that seed reproduces the result. Do not assume every
+shuffle changes the order.
+
+Follow PEP 8, use descriptive names and docstrings, and keep the code
+simple. Add no other features, validation or game components. Do not
+modify other files or update AI_LOG.md as part of implementation.
+```
+
+**AI implementation.** ChatGPT wrote the function and tests. The initial suite used seed 42 and passed all 13 cases.
+
+### Phase 3 — Code review
+
+**Review findings.** ChatGPT identified a weakness in the single-seed test.
+
+**My decision.** I decided to address this weakness by testing multiple fixed seeds using pytest parametrization and requested ChatGPT to implement the change.
+
+**AI contribution.** ChatGPT implemented and verified my requested modification.
