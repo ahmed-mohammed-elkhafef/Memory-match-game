@@ -292,3 +292,277 @@ modify other files or update AI_LOG.md as part of implementation.
 **My decision.** I decided to address this weakness by testing multiple fixed seeds using pytest parametrization and requested ChatGPT to implement the change.
 
 **AI contribution.** ChatGPT implemented and verified my requested modification.
+
+## board.py, tests/test_board.py and config.py
+
+### Phase 1 — Design
+
+**My original design.** I chose a 2D list of cards, two independent objects per image name, a flat shuffle with `get_shuffled_list()` and one-time position IDs starting at 1 after shuffling.
+
+**AI assistance and my decisions.** ChatGPT explained how direct lookup works across different board sizes, how copying each row protects the layout, and how to split responsibilities between Game and Board. I chose direct lookup, read-only properties and shared card objects. Game retains the difficulty and creates a new Board on restart. Board reads the dimensions from the configuration and builds the grid during initialization. I chose random sampling without replacement from a tuple of filenames and a separate image directory path.
+
+### Phase 2 — Implementation
+
+**My implementation prompt.** ChatGPT helped me turn the agreed decisions into the prompt I submitted below.
+
+```text
+Implement the Board class and its unit tests for the Memory Match Game.
+
+Files:
+- memory_match/config.py
+- memory_match/core/board.py
+- tests/test_board.py
+
+Follow the existing project structure, naming conventions,
+type hints, docstrings and coding style.
+
+1. Config Updates
+
+Update memory_match/config.py:
+
+- Add CARD_IMAGES_DIRECTORY using pathlib.Path, following
+  the same approach used for RESULTS_FILE_PATH.
+- The directory must point to assets/images/cards/.
+- Add CARD_VALUES as a tuple containing exactly the
+  following 16 image filenames:
+
+  - sulley.png
+  - mike_wazowski.png
+  - boo.png
+  - randall_boggs.png
+  - henry_waternoose.png
+  - celia_mae.png
+  - roz.png
+  - george_sanderson.png
+  - fungus.png
+  - yeti.png
+  - needleman.png
+  - smitty.png
+  - ms_flint.png
+  - thaddeus_bile.png
+  - charlie_proctor.png
+  - jerry.png
+
+- Store filenames only, without full paths.
+- Treat filenames as string identifiers.
+- Do not create, download or load image files.
+- Do not validate the existence of image files.
+- Do not modify existing configuration values.
+
+2. Board Class
+
+Implement a Board class in memory_match/core/board.py.
+
+The constructor must:
+- Accept difficulty as its only argument.
+- Validate that difficulty is a string.
+- Raise TypeError for invalid data types.
+- Normalize difficulty using strip() and lower().
+- Raise ValueError if difficulty does not exist in
+  DIFFICULTY_SETTINGS.
+- Read rows and columns from DIFFICULTY_SETTINGS.
+- Calculate the total number of pairs once.
+- Automatically create the board during initialization.
+- Do not store difficulty as an instance attribute.
+
+3. Private Attributes
+
+Use exactly the following private instance attributes:
+
+- __rows: int
+- __columns: int
+- __total_pairs: int
+- __board: list[list[Card]]
+
+4. Read-only Properties
+
+Provide the following read-only properties:
+
+- rows
+- columns
+- total_pairs
+- board
+
+The board property must return a shallow copy of the
+outer list and a shallow copy of each individual row.
+
+Preserve the original Card objects so that changes to
+their states remain visible.
+
+External structural modifications to the returned lists
+must not affect the original board structure.
+
+5. Private Method: __generate_cards()
+
+- Use CARD_VALUES from memory_match.config.
+- Check for duplicate image filenames before selection.
+- Raise ValueError if duplicate filenames exist.
+- Use random.sample() to randomly select the required
+  number of distinct image filenames.
+- Select 6 distinct values for Easy.
+- Select 8 distinct values for Medium.
+- Select 12 distinct values for Hard.
+- Determine the required number of values using
+  __total_pairs without hardcoding difficulty sizes.
+- Rely on random.sample() to raise ValueError when
+  there are insufficient available values.
+- Do not add separate validation for insufficient values.
+- Create exactly two independent Card objects for
+  each selected filename.
+- Do not duplicate references to the same Card object.
+- Use image filenames as card values.
+- Do not assign card IDs inside this method.
+- Do not shuffle cards inside this method.
+- Return a flat list of Card objects.
+
+6. Private Method: __create_board()
+
+- Call __generate_cards().
+- Shuffle the generated flat list using the existing
+  get_shuffled_list() function.
+- Assign sequential card IDs starting from 1 after
+  shuffling.
+- Assign each card ID exactly once.
+- Assign IDs in row-major order.
+- Arrange the shuffled cards into a two-dimensional
+  list using the configured rows and columns.
+- Return the completed two-dimensional list.
+
+7. Public Method: get_card_by_id()
+
+- Accept an integer or a string representing an integer.
+- Convert valid integer strings to integers.
+- Reject floats, booleans, None and unsupported data
+  types with TypeError.
+- Raise ValueError for strings that cannot be converted
+  to integers.
+- Raise ValueError for zero, negative IDs and IDs
+  exceeding the total number of cards.
+- Validate the ID before accessing the board.
+- Use direct access with O(1) time complexity.
+- Calculate the row using integer division of
+  (card_id - 1) by the number of columns.
+- Calculate the column using the remainder of
+  (card_id - 1) divided by the number of columns.
+- Return the original Card object.
+- Do not use loops to search for cards.
+
+8. Design Constraints
+
+- Store cards in a two-dimensional list.
+- Use the existing Card class.
+- Use the existing get_shuffled_list() function.
+- Use the existing configuration constants.
+- All cards must initially be hidden.
+- Do not manually modify card states during generation.
+- Do not implement card selection or matching logic.
+- Do not implement scoring, timing or statistics.
+- Do not implement GUI or CLI functionality.
+- Do not load image files.
+- Do not implement a reset method.
+- Restart will be handled by creating a new Board
+  object through the Game class.
+- Do not add additional attributes, properties,
+  methods or validation rules.
+
+9. Unit Testing
+
+Create tests/test_board.py using pytest.
+
+Use pytest.mark.parametrize where appropriate and
+provide descriptive test names.
+
+Test the following:
+
+Board initialization:
+- Correct dimensions for all difficulty levels.
+- Correct total number of cards.
+- Correct total number of pairs.
+- Automatic board creation.
+- Difficulty normalization.
+- Invalid difficulty types.
+- Unknown difficulty values.
+
+Board structure:
+- The board is a two-dimensional list.
+- Every row has the correct number of columns.
+- Every element is a Card object.
+- All cards are initially hidden.
+- Every card value belongs to CARD_VALUES.
+- The correct number of distinct values is selected
+  for each difficulty.
+- Each selected value appears exactly twice.
+- All Card objects are independent.
+- Revealing one card does not change its matching
+  card's state.
+
+Card generation:
+- Random selection without replacement.
+- Duplicate configured filenames raise ValueError.
+- Insufficient configured filenames raise ValueError.
+- The existing shuffle function is used.
+- Card IDs are assigned after shuffling.
+
+Card IDs:
+- IDs start from 1.
+- IDs are unique and sequential.
+- IDs follow row-major order.
+
+Card lookup:
+- Valid integer IDs.
+- Valid integer string IDs.
+- First and last valid IDs.
+- IDs across different rows and difficulty levels.
+- Correct Card object identity.
+- Zero and negative IDs.
+- Out-of-range IDs.
+- Invalid numeric strings.
+- Non-numeric strings.
+- Floats, booleans, None and unsupported types.
+- Correct exception types.
+
+Encapsulation:
+- All properties are read-only.
+- Modifying the returned outer list does not affect
+  the original board.
+- Modifying a returned row does not affect the
+  original board structure.
+- The returned board preserves the original
+  Card object references.
+- Card state changes remain visible.
+
+Testing Constraints:
+- Do not assume that two random boards must have
+  different arrangements.
+- Do not assume that two random selections must
+  contain different values.
+- Do not rely on actual image files or GUI components.
+- Test private behavior through the public interface
+  where possible.
+- Do not modify existing tests.
+
+10. General Requirements
+
+- Write all code, comments and docstrings in English.
+- Use clear and consistent naming.
+- Include appropriate type hints and docstrings.
+- Follow the existing project conventions.
+- Do not modify unrelated files.
+- Do not introduce additional features, optimizations
+  or corrections.
+- Ask before implementing ambiguous or missing details.
+- Run the existing and newly created tests and report
+  their results.
+- Do not perform a code review until explicitly requested.
+- Do not update AI_LOG.md without my explicit confirmation.
+```
+
+**AI implementation.** ChatGPT added the two configuration constants, implemented Board and wrote 50 board test cases. All 123 tests passed, including the 73 existing cases.
+
+### Phase 3 — Code review
+
+**Review findings.** ChatGPT reproduced a violation of FR04. Board treated `"a.png"` and `" a.png "` as distinct, but Card stripped the spaces. The resulting Easy board contained four cards with the same value. ChatGPT also identified that the duplicate test covered only identical strings.
+
+**My proposed solution and decision.** I brought up applying both `strip()` and `lower()` to card values. ChatGPT clarified that Board previously applied both operations only to difficulty and that Card stripped outer whitespace. I approved normalizing filenames in Board before duplicate detection and random selection. I accepted ChatGPT's recommendation to keep the existing Card test because it checks Card independently.
+
+**AI implementation and verification.** ChatGPT added four regression cases covering whitespace, case differences, both together and the values passed to sampling. All four failed before the fix. ChatGPT updated `Board.__generate_cards()` and left Card and its tests unchanged. All 54 board cases and all 127 tests in the full suite passed after the fix.

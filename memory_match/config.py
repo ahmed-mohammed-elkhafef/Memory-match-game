@@ -43,3 +43,23 @@ MAX_NAME_LENGTH = 15
 
 # The data directory is next to the memory_match package at the project root.
 RESULTS_FILE_PATH = Path(__file__).resolve().parent.parent / 'data' / 'results.json'
+
+CARD_IMAGES_DIRECTORY = Path(__file__).resolve().parent.parent / 'assets' / 'images' / 'cards'
+CARD_VALUES = (
+    'sulley.png',
+    'mike_wazowski.png',
+    'boo.png',
+    'randall_boggs.png',
+    'henry_waternoose.png',
+    'celia_mae.png',
+    'roz.png',
+    'george_sanderson.png',
+    'fungus.png',
+    'yeti.png',
+    'needleman.png',
+    'smitty.png',
+    'ms_flint.png',
+    'thaddeus_bile.png',
+    'charlie_proctor.png',
+    'jerry.png',
+)
