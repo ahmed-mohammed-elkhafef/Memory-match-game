@@ -907,3 +907,64 @@ Cover the following scenarios:
 **My input and approved changes.** I suggested changing the formula. ChatGPT explained how to keep the formula intact and proposed using `monkeypatch` to vary the test inputs. I approved a combined penalty of 110% to test the zero floor and an initial score of 1001 with a 5% deduction to verify that 950.95 becomes 950. I kept the separate return type check.
 
 **AI verification.** ChatGPT updated only the tests. All 39 cases passed. Removing the zero floor now failed three cases, and rounding instead of truncating failed one.
+
+## game_result.py and tests/test_game_result.py
+
+### Phase 1 — Design
+
+**My original design.** I defined GameResult as a container for one completed game. Game creates the result, StorageManager saves it and Leaderboard ranks it.
+
+**AI assistance and my decisions.** ChatGPT compared implementation options. I chose a frozen dataclass with five public fields, no validation and no additional methods. I chose to test reassignment of every field using parametrization.
+
+### Phase 2 — Implementation
+
+**My implementation prompt.** ChatGPT drafted the prompt from my decisions. I submitted it as follows.
+
+```text
+Implement memory_match/core/game_result.py
+and tests/test_game_result.py.
+
+GameResult requirements:
+
+- Use @dataclass(frozen=True).
+- Use public attributes with type hints.
+- Include exactly the following attributes:
+  - player_name: str
+  - difficulty: str
+  - attempts: int
+  - elapsed_time: int
+  - score: int
+
+- GameResult represents a completed game.
+- GameResult acts only as a data container.
+- Do not implement validation.
+- Do not implement additional methods.
+- Do not implement scoring, storage or ranking logic.
+- Include appropriate module and class docstrings.
+
+Testing requirements:
+
+- Use pytest.
+- Test successful creation and correct storage
+  of all five attribute values.
+- Test the types of all five attributes.
+- Use pytest.mark.parametrize to test the
+  immutability of all five attributes.
+- Verify that attempting to modify each attribute
+  raises FrozenInstanceError.
+- Include descriptive test names and docstrings.
+- Implement exactly 7 test cases after parametrization.
+
+Do not add any requirements, features or tests
+beyond those explicitly requested.
+
+Do not modify any other files.
+Do not update AI_LOG.md.
+Do not perform a code review yet.
+```
+
+**AI implementation.** ChatGPT implemented GameResult and wrote seven pytest cases. All seven passed.
+
+### Phase 3 — Code review
+
+**Review findings.** ChatGPT identified a limitation in the type test. It checks the types of the supplied values, so changing the score annotation from `int` to `float` alone would go undetected. All seven cases passed again. No code or tests changed during review.
