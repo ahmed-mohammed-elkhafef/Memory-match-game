@@ -1299,3 +1299,190 @@ General Requirements:
 **Approved test changes.** ChatGPT found two gaps by introducing temporary faults in memory. I approved both proposed changes. ChatGPT passed the second ID as a string during a mismatch and checked it against the original integer. It also changed the completion test to use five mismatches and 70 seconds, checking both penalties at all three difficulty levels.
 
 **AI verification.** The revised tests caught both simulated faults. All 226 tests passed with the original Game implementation.
+
+## storage.py and tests/test_storage.py
+
+### Phase 1 — Design
+
+**My original design.** I chose JSON storage for completed rounds and kept game logic, ranking and filtering outside StorageManager. I assigned the caller responsibility for saving each round once so identical results from separate rounds can coexist.
+
+**AI assistance and my decisions.** ChatGPT compared return types and warning mechanisms. I chose a list of frozen GameResult objects, manual conversion, warnings.warn() and numbered backups. I changed my initial decision about invalid records. I chose to skip them with a warning when loading and preserve them and extra fields when saving. I kept validation and backup handling inside the three requested methods.
+
+### Phase 2 — Implementation
+
+**My implementation prompt.** ChatGPT drafted the prompt from my decisions. I submitted it as follows.
+
+```text
+Implement memory_match/persistence/storage.py
+and tests/test_storage.py.
+
+StorageManager requirements:
+
+Class Design:
+- Create a StorageManager class.
+- Use a private __file_path attribute of type Path.
+- Import RESULTS_FILE_PATH and DIFFICULTY_SETTINGS
+  from memory_match.config.
+- Import GameResult from memory_match.core.game_result.
+- Initialize __file_path using RESULTS_FILE_PATH internally.
+- The constructor must not accept additional parameters.
+- Do not create getters or setters.
+- Use pathlib for file operations.
+- Use JSON for persistent storage.
+- Use type hints and descriptive docstrings.
+- Do not create private helper methods.
+- Keep all logic inside the following three methods:
+  - __init__(self) -> None
+  - save_result(self, result: GameResult) -> bool
+  - load_results(self) -> list[GameResult]
+
+JSON Structure:
+- Store results as a list of dictionaries.
+- Each dictionary represents one completed game.
+- Use exactly the following fields for new results:
+  - player_name
+  - difficulty
+  - attempts
+  - elapsed_time
+  - score
+
+Serialization and Deserialization:
+- Convert GameResult objects to dictionaries manually.
+- Convert dictionaries to GameResult objects manually
+  by passing each field explicitly.
+- Do not use dataclasses.asdict().
+- Do not use dictionary unpacking.
+
+Validation Rules:
+- player_name must be a string.
+- Do not repeat Player name validation.
+- difficulty must be a string and exist in
+  DIFFICULTY_SETTINGS.
+- attempts must be a non-negative integer.
+- elapsed_time must be a non-negative integer.
+- score must be a non-negative integer.
+- All five required fields must exist.
+- Ignore additional fields when loading results.
+- Do not repeat game-specific validation.
+- Do not compare attempts against the number of pairs.
+- Do not recalculate or verify the score formula.
+- Apply the same field validation rules during
+  loading and saving.
+
+load_results() Requirements:
+- Return a list of GameResult objects.
+- Return an empty list if the file does not exist.
+- Do not create a missing file during reading.
+- Return an empty list if the file is empty.
+- Do not modify an empty file during reading.
+- If the JSON is corrupted, preserve the original
+  file as a backup, create a new file containing
+  an empty JSON list, and return an empty list.
+- Apply the same corrupted-file behavior if the
+  outer JSON structure is not a list.
+- Skip individual invalid records and issue a warning
+  using warnings.warn().
+- Continue loading all remaining valid records.
+- Do not modify the original file when skipping
+  individual invalid records.
+- Ignore extra fields in otherwise valid records.
+- Handle PermissionError by issuing a warning
+  and returning an empty list.
+
+save_result() Requirements:
+- Accept a GameResult object.
+- Raise TypeError if the argument is not a GameResult.
+- Validate all result fields before modifying the file.
+- If any field is invalid, issue a warning and
+  return False without modifying the file.
+- Create the parent directory automatically if missing.
+- Create the results file when saving the first result.
+- Preserve all previously stored records.
+- Preserve existing invalid records and extra fields
+  without removing or modifying them.
+- Append the new result to the existing JSON list.
+- Handle corrupted JSON and invalid outer structures
+  using the agreed backup behavior before saving.
+- Do not perform duplicate detection.
+- Allow identical results from different rounds.
+- The caller is responsible for saving each completed
+  round exactly once.
+- Return True when saving succeeds.
+- Handle PermissionError by issuing a warning
+  and returning False.
+- Never overwrite existing results if reading them
+  fails because of a permission error.
+
+Backup Requirements:
+- Preserve corrupted files in the same directory.
+- Use incremental backup filenames:
+  results_backup_1.json
+  results_backup_2.json
+  results_backup_3.json
+- Never overwrite an existing backup.
+
+Separation of Responsibilities:
+- Keep StorageManager independent of game logic.
+- Do not implement ranking, sorting or filtering.
+- Do not implement GUI logic.
+- Do not modify Game, GameResult, Player, Leaderboard
+  or config.py.
+
+Unit Testing Requirements:
+- Use pytest and assertions.
+- Use tmp_path for isolated file operations.
+- Use monkeypatch to replace RESULTS_FILE_PATH
+  before creating StorageManager instances.
+- Never access or modify the real results file.
+- Use pytest.warns() to test warnings.
+- Use pytest.raises() to test exceptions.
+- Use parametrization for similar test cases.
+- Use descriptive test names and parameter IDs.
+
+Test the following scenarios:
+- Loading a missing file.
+- Loading an empty file.
+- Saving the first result.
+- Creating a missing parent directory.
+- Saving and loading multiple results.
+- Preserving previously saved results.
+- Loading results using a new StorageManager instance.
+- Correct JSON structure and field values.
+- Returning GameResult objects.
+- Handling corrupted JSON.
+- Handling invalid outer JSON structures.
+- Creating incremental backups.
+- Preserving existing backups.
+- Skipping records with missing fields.
+- Skipping records with invalid field types.
+- Skipping records with invalid field values.
+- Loading valid records alongside invalid records.
+- Ignoring extra fields during loading.
+- Preserving invalid records and extra fields
+  during saving.
+- Accepting zero for numeric fields.
+- Rejecting negative numeric fields.
+- Rejecting unknown difficulty values.
+- Rejecting non-GameResult arguments.
+- Rejecting invalid GameResult data.
+- Handling read permission errors.
+- Handling write permission errors.
+- Preventing data loss when reading fails during saving.
+- Allowing identical results to be stored separately.
+
+Follow only these requirements.
+Do not introduce additional features, methods,
+validation rules or optimizations.
+Ask before implementing ambiguous requirements.
+
+Do not perform a code review.
+Do not update AI_LOG.md.
+```
+
+**AI implementation.** ChatGPT implemented StorageManager and wrote 44 passing pytest cases using temporary files. Saving reads the original JSON list directly to preserve entries that loading would filter out.
+
+### Phase 3 — Code review
+
+**Review findings.** ChatGPT reproduced data loss during a partial write, acceptance of nonstandard numeric constants and an uncaught ValueError when an integer exceeded Python's digit limit.
+
+**Approved changes and verification.** I asked ChatGPT to fix all three findings. ChatGPT wrote to a temporary file before replacing the original and applied the backup policy to both numeric decoding failures. It added 10 regression cases that failed before the fixes. All 54 storage cases passed afterward.
