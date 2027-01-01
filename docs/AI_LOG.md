@@ -743,3 +743,167 @@ Testing Requirements:
 **My proposed solution and decision.** I proposed checking the return type alongside the value. ChatGPT explained the difference between `isinstance()` and an exact type check. I chose `type(stats.elapsed_time) is int` to require an integer and exclude booleans.
 
 **AI implementation and verification.** ChatGPT added three assertions to the existing `test_elapsed_time()` case, covering the timer before starting, while running and after stopping. It verified that each assertion caught a simulated float return in its respective state. All 18 cases passed with the original class unchanged.
+
+## scoring.py and tests/test_scoring.py
+
+### Phase 1 — Design
+
+**My original design.** I chose a standalone pure function to calculate the current score independently of GameStatistics. Higher scores win. The highest time and extra-attempt thresholds reached determine two capped deductions from the initial score.
+
+**AI assistance and my decisions.** ChatGPT compared ways to supply the pair count and explained truncation and input validation. I chose to derive the pair count from the configured dimensions, truncate the final score with `int()` and assume valid inputs. I approved 14 testing scenarios.
+
+### Phase 2 — Implementation
+
+**My implementation prompt.** ChatGPT drafted the prompt from my decisions. I submitted it as follows.
+
+```text
+Implement memory_match/core/scoring.py
+and tests/test_scoring.py according to the following requirements.
+
+1. General Requirements
+
+- Implement a standalone pure function named calculate_score.
+- Use Python type hints.
+- Add appropriate docstrings.
+- Follow PEP 8.
+- Keep the implementation simple and readable.
+- Do not create a class.
+- Do not create helper functions.
+- Do not modify any existing files.
+- Do not implement game logic, GUI logic, statistics
+  or persistence.
+
+2. Configuration
+
+Import the following existing constants from memory_match.config:
+
+- DIFFICULTY_SETTINGS
+- TIME_PENALTIES
+- ATTEMPT_PENALTIES
+
+Use the existing configuration values without hardcoding
+difficulty settings, penalty thresholds or percentages.
+
+3. Function Parameters
+
+The function must receive the following parameters in order:
+
+- difficulty: str
+- attempts: int
+- elapsed_time: int
+
+Return type:
+
+- int
+
+4. Scoring Logic
+
+- Retrieve the initial score from DIFFICULTY_SETTINGS
+  based on the selected difficulty.
+- Retrieve rows and columns from the difficulty settings.
+- Calculate total pairs by dividing the total number
+  of cards by two using integer division.
+- Calculate extra attempts by subtracting total pairs
+  from attempts.
+- Extra attempts must never be negative.
+
+5. Time Penalty
+
+- Use elapsed_time in seconds.
+- Retrieve the applicable percentage from TIME_PENALTIES.
+- Thresholds are inclusive.
+- Apply only the highest reached threshold.
+- Apply zero penalty if no threshold is reached.
+- Do not accumulate percentages within the table.
+- Cap the penalty at the highest configured threshold.
+
+6. Attempt Penalty
+
+- Use extra attempts instead of total attempts.
+- Retrieve the applicable percentage from ATTEMPT_PENALTIES.
+- Thresholds are inclusive.
+- Apply only the highest reached threshold.
+- Apply zero penalty if no threshold is reached.
+- Do not accumulate percentages within the table.
+- Cap the penalty at the highest configured threshold.
+
+7. Final Score Calculation
+
+- Calculate both deductions independently from
+  the initial score.
+- Treat configured penalty values as percentages.
+- Subtract both deductions from the initial score.
+- Ensure the final score is non-negative.
+- Convert the final score to an integer using int()
+  to truncate any fractional part.
+- Return the calculated score.
+
+8. Function Behavior
+
+- Do not store the current score.
+- Calculate the score dynamically on every call.
+- Do not modify the input values or configuration.
+- Do not depend on GameStatistics, Board or Game.
+- Identical inputs with unchanged configuration must
+  produce identical results.
+- Do not perform input validation.
+- Do not add explicit exception handling.
+- Assume all inputs are valid.
+
+9. Unit Testing
+
+Create tests/test_scoring.py.
+
+Testing Requirements:
+
+- Use pytest.
+- Use assertions.
+- Use pytest.mark.parametrize for multiple test cases
+  where appropriate.
+- Use descriptive test function names.
+- Use descriptive parameter IDs.
+- Add type hints and appropriate docstrings.
+- Test the function independently of other game classes.
+- Do not use real time delays.
+- Do not test invalid inputs.
+
+Cover the following scenarios:
+
+1. Initial score for each difficulty.
+2. Perfect performance without penalties.
+3. All time penalty thresholds.
+4. All extra attempt penalty thresholds.
+5. Values immediately before, at and after each threshold.
+6. Attempts less than or equal to total pairs.
+7. Combined time and attempt penalties.
+8. Applying only the highest reached threshold
+   without accumulating penalties.
+9. Calculating both deductions independently
+   from the initial score.
+10. Maximum capped penalties.
+11. Extremely large elapsed time and attempts.
+12. Non-negative score results.
+13. Integer return type.
+14. Consistent results for identical inputs.
+
+10. Restrictions
+
+- Follow only the requirements specified in this prompt.
+- Do not introduce additional features, validations,
+  helper functions or optimizations.
+- Do not independently complete missing requirements
+  using previous design discussions.
+- Ask before implementing ambiguous requirements.
+- Do not perform a code review until explicitly requested.
+- Do not update AI_LOG.md.
+```
+
+**AI implementation.** ChatGPT implemented `calculate_score()` and wrote 38 passing pytest cases.
+
+### Phase 3 — Code review
+
+**Review findings.** ChatGPT tested two temporary changes separately. All 38 cases still passed when it removed the zero floor or replaced truncation with rounding. The configured deductions could never exceed 45%, and all calculated scores were whole numbers.
+
+**My input and approved changes.** I suggested changing the formula. ChatGPT explained how to keep the formula intact and proposed using `monkeypatch` to vary the test inputs. I approved a combined penalty of 110% to test the zero floor and an initial score of 1001 with a 5% deduction to verify that 950.95 becomes 950. I kept the separate return type check.
+
+**AI verification.** ChatGPT updated only the tests. All 39 cases passed. Removing the zero floor now failed three cases, and rounding instead of truncating failed one.
