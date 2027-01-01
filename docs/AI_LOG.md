@@ -968,3 +968,334 @@ Do not perform a code review yet.
 ### Phase 3 — Code review
 
 **Review findings.** ChatGPT identified a limitation in the type test. It checks the types of the supplied values, so changing the score annotation from `int` to `float` alone would go undetected. All seven cases passed again. No code or tests changed during review.
+
+## game.py and tests/test_game.py
+
+### Phase 1 — Design
+
+**My original design.** I assigned Game responsibility for coordinating the round, storing selected card IDs, starting the timer on the first valid selection and counting each pair of valid selections as one attempt. The GUI schedules the delay, Game hides mismatches, and persistence stays outside Game.
+
+**AI assistance and my decisions.** ChatGPT checked the existing components and explained why the final attempt must be counted before reducing the remaining pairs to zero. I chose to pass an existing Player so invalid names can be handled before creating Game. I chose ID validation before status checks, a stored result at completion and a fresh Board with the same statistics object on restart. ChatGPT suggested three private methods for clearing selections, handling matches and ending the round. I approved them.
+
+### Phase 2 — Implementation
+
+**My implementation prompt.** ChatGPT drafted the prompt from my decisions. I submitted it as follows.
+
+```text
+Implement memory_match/core/game.py
+and tests/test_game.py.
+
+Use the existing implementations of:
+- memory_match.enums
+- memory_match.config
+- memory_match.core.player
+- memory_match.core.card
+- memory_match.core.board
+- memory_match.core.game_statistics
+- memory_match.core.scoring
+- memory_match.core.game_result
+
+Do not modify any existing modules.
+
+Game Class Requirements:
+
+1. Constructor:
+- Accept an existing Player object and a required
+  difficulty string.
+- Do not provide a default difficulty.
+- Normalize string difficulty using strip() and lower().
+- Delegate difficulty validation to Board.
+- Create a new Board using the difficulty.
+- Create GameStatistics using board.total_pairs.
+- Initialize the game in GameStatus.READY.
+
+2. Private Attributes:
+- __player: Player
+- __difficulty: str
+- __board: Board
+- __statistics: GameStatistics
+- __status: GameStatus
+- __first_card_id: int | None
+- __second_card_id: int | None
+- __result: GameResult | None
+
+Initialize both selected card IDs and the result to None.
+
+3. Read-only Properties:
+- player -> Player
+- difficulty -> str
+- board -> Board
+- statistics -> GameStatistics
+- status -> GameStatus
+- first_card_id -> int | None
+- second_card_id -> int | None
+- score -> int
+
+Access game statistics through the statistics property.
+Do not duplicate statistics properties inside Game.
+
+Calculate score dynamically using the existing
+calculate_score() function with difficulty, attempts
+and elapsed_time.
+
+Do not store the score as an attribute.
+
+4. Public Methods:
+- __init__(player: Player, difficulty: str) -> None
+- select_card(card_id: int | str) -> SelectionResult
+- resolve_mismatch() -> None
+- restart() -> None
+- get_result() -> GameResult
+
+5. Private Methods:
+- __clear_selection()
+- __handle_match()
+- __end_game()
+
+__clear_selection():
+- Reset both selected card IDs to None.
+
+__handle_match():
+- Mark both selected cards as matched.
+- Decrement remaining pairs.
+- Clear the selected card IDs.
+- Check whether all pairs have been matched.
+- End the game if no remaining pairs exist.
+
+__end_game():
+- Stop the timer.
+- Change the game status to GameStatus.ENDED.
+- Create and store a GameResult using the final
+  player name, difficulty, attempts, elapsed time
+  and score.
+
+6. Card Selection:
+
+Use Board.get_card_by_id() to retrieve cards.
+
+Accept integer IDs and integer strings.
+Store selected card IDs internally as integers
+using the actual card IDs returned by Board.
+
+Follow this exact validation priority:
+
+1. CARD_ID_NOT_FOUND
+2. SELECTION_AFTER_GAME_END
+3. SELECTION_DURING_WAIT
+4. SAME_CARD_SELECTED
+5. CARD_ALREADY_MATCHED
+
+Catch TypeError and ValueError raised by
+Board.get_card_by_id() and return
+SelectionResult.CARD_ID_NOT_FOUND.
+
+Invalid selections must not modify card states,
+selected IDs, game status or statistics, or start
+or stop the timer.
+
+First valid selection:
+- Start the timer only if the game is READY.
+- Change the game status to PLAYING.
+- Reveal the selected card.
+- Store its ID as the first selected card ID.
+- Return FIRST_CARD_SELECTED.
+
+Second valid selection:
+- Reveal the selected card.
+- Store its ID as the second selected card ID.
+- Increment attempts exactly once before updating
+  the remaining pairs.
+- Compare both cards using Card.matches().
+
+If the cards match:
+- Call __handle_match().
+- Return PAIR_MATCHED, including the final match.
+
+If the cards do not match:
+- Keep both cards revealed.
+- Keep both selected card IDs.
+- Change the game status to WAITING_TO_HIDE_CARDS.
+- Return PAIR_MISMATCHED.
+
+7. Mismatch Resolution:
+
+resolve_mismatch():
+- Raise RuntimeError if the game status is not
+  WAITING_TO_HIDE_CARDS.
+- Hide both selected cards.
+- Clear both selected card IDs.
+- Change the game status to PLAYING.
+- Do not stop or restart the timer.
+- Do not modify attempts or remaining pairs.
+
+The GUI is responsible for scheduling the mismatch delay.
+Game is responsible only for resolving the mismatch.
+
+8. Game Completion:
+
+- End the game when remaining_pairs reaches zero.
+- Count the final attempt before decrementing
+  the final remaining pair.
+- Stop the timer exactly once.
+- Prevent further card selections.
+- Keep the final score and elapsed time stable.
+- Create the GameResult automatically upon completion.
+
+9. Game Result:
+
+get_result():
+- Raise RuntimeError if the game has not ended.
+- Return the stored GameResult object.
+- Repeated calls must return the same object.
+- Do not create a new GameResult on each request.
+- Do not create results for incomplete games.
+- Do not save results to files.
+
+10. Restart:
+
+restart():
+- Keep the same Player object and difficulty.
+- Create a new shuffled Board.
+- Reuse the existing GameStatistics object.
+- Stop the timer before resetting statistics
+  if the timer is running.
+- Call GameStatistics.reset().
+- Clear both selected card IDs.
+- Reset __result to None.
+- Restore GameStatus.READY.
+- Restore the initial score through dynamic calculation.
+
+Restart must work from:
+- READY
+- PLAYING
+- WAITING_TO_HIDE_CARDS
+- ENDED
+
+11. Unit Testing:
+
+Use pytest to implement tests/test_game.py.
+
+Test the following:
+
+Initialization:
+- All three difficulty levels.
+- Difficulty normalization.
+- Invalid difficulty handling through Board.
+- Initial game status.
+- Initial statistics.
+- Initial score.
+- Initial selected card IDs.
+- All cards initially hidden.
+- Read-only properties.
+
+Card Selection:
+- First valid selection.
+- Second valid selection.
+- Integer and integer-string IDs.
+- Equivalent IDs such as 1, "1" and "01".
+- Invalid IDs and invalid ID types.
+- Selecting the same card twice.
+- Selecting an already matched card.
+- Selection during mismatch waiting.
+- Selection after game completion.
+- Exact selection validation priority.
+- Invalid selections preserving the current state.
+
+Matching:
+- Correct matched card states.
+- Incrementing attempts exactly once.
+- Updating remaining and matched pairs.
+- Clearing selected card IDs.
+- Continuing the game when pairs remain.
+
+Mismatching:
+- Both cards remaining revealed.
+- Both selected IDs remaining stored.
+- Entering WAITING_TO_HIDE_CARDS.
+- Blocking additional selections.
+- Resolving the mismatch.
+- Hiding both cards.
+- Clearing selected card IDs.
+- Returning to PLAYING.
+- Raising RuntimeError when resolving a mismatch
+  outside the waiting state.
+
+Timer:
+- No timer start before the first valid selection.
+- Starting the timer exactly once.
+- Invalid selections not starting the timer.
+- Timer continuing during mismatch waiting.
+- Timer stopping upon completion.
+- Elapsed time remaining stable after completion.
+
+Scoring:
+- Initial score for each difficulty.
+- Dynamic score changes based on elapsed time.
+- Dynamic score changes based on extra attempts.
+- Correct final score.
+- Initial score restored after restart.
+
+Game Completion:
+- Successfully matching all pairs.
+- Counting the final attempt.
+- Remaining pairs reaching zero.
+- Transitioning to ENDED.
+- Preventing further selections.
+
+GameResult:
+- Raising RuntimeError before completion.
+- Creating the result upon completion.
+- Verifying all five result fields.
+- Returning the same GameResult object on
+  repeated requests.
+- Previously returned results remaining unchanged
+  after restart.
+
+Restart:
+- Restart from every game status.
+- Restart with one selected card.
+- Restart during a pending mismatch.
+- Restart after game completion.
+- Preserving the same Player object.
+- Preserving difficulty.
+- Creating a new Board object.
+- Reusing the same GameStatistics object.
+- Resetting all round statistics and selections.
+- Removing access to the previous round's result.
+
+Testing constraints:
+- Use pytest fixtures and parametrization where appropriate.
+- Use time mocking instead of real waiting.
+- Do not depend on random card positions.
+- Find matching and mismatching cards using their
+  actual values.
+- Do not assume that a shuffled board must have
+  a different order after restart.
+
+General Requirements:
+- Use Python 3.12-compatible syntax.
+- Use type hints and clear English docstrings.
+- Follow the existing project's naming and coding style.
+- Use the existing enums without modifying them.
+- Keep core logic independent of the GUI.
+- Do not use input(), print(), sleep() or GUI imports.
+- Do not implement CLI, persistence or leaderboard logic.
+- Do not duplicate existing component responsibilities.
+- Do not add extra features, methods or validation.
+- Ask before implementing any ambiguous requirement.
+- Run the new tests and the existing test suite
+  if available.
+- Report the test results.
+- Do not perform a code review yet.
+- Do not update AI_LOG.md.
+```
+
+**AI implementation.** ChatGPT implemented Game and 35 pytest cases using a mocked clock and pairs identified by card value.
+
+### Phase 3 — Code review
+
+**Review findings and my decision.** ChatGPT demonstrated that callers can still modify statistics and cards through read-only properties. I accepted this limitation and kept the existing interface.
+
+**Approved test changes.** ChatGPT found two gaps by introducing temporary faults in memory. I approved both proposed changes. ChatGPT passed the second ID as a string during a mismatch and checked it against the original integer. It also changed the completion test to use five mismatches and 70 seconds, checking both penalties at all three difficulty levels.
+
+**AI verification.** The revised tests caught both simulated faults. All 226 tests passed with the original Game implementation.
