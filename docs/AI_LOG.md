@@ -1486,3 +1486,125 @@ Do not update AI_LOG.md.
 **Review findings.** ChatGPT reproduced data loss during a partial write, acceptance of nonstandard numeric constants and an uncaught ValueError when an integer exceeded Python's digit limit.
 
 **Approved changes and verification.** I asked ChatGPT to fix all three findings. ChatGPT wrote to a temporary file before replacing the original and applied the backup policy to both numeric decoding failures. It added 10 regression cases that failed before the fixes. All 54 storage cases passed afterward.
+
+## leaderboard.py and tests/test_leaderboard.py
+
+### Phase 1 — Design
+
+**My original design.** I ranked completed games separately by difficulty, using higher scores, faster times and fewer attempts. Equal performances share competition ranks. I used case-insensitive names for display and kept recording order for identical ties.
+
+**AI assistance and my decisions.** ChatGPT compared implementation options. I chose to inject StorageManager, reload results on each request and return all rank-result pairs through one public method. I chose three private static methods and mocked storage for testing. I proposed pagination and sortable GUI columns. I agreed with ChatGPT’s suggestion to sort in the GUI before pagination while preserving ranks.
+
+### Phase 2 — Implementation
+
+**My implementation prompt.** ChatGPT drafted the prompt from my decisions. I submitted it as follows.
+
+```text
+Implement memory_match/persistence/leaderboard.py
+and tests/test_leaderboard.py.
+
+Leaderboard requirements:
+
+- Import StorageManager and GameResult from their existing modules.
+- Use dependency injection by receiving a StorageManager
+  object through the constructor.
+- Store it in a private __storage_manager attribute.
+- Do not store results as an instance attribute.
+- Use type hints and clear docstrings.
+
+Public Method:
+
+get_rankings(difficulty: str) -> list[tuple[int, GameResult]]
+
+- Call load_results() on every request.
+- Filter results by the requested difficulty.
+- Sort the filtered results.
+- Assign competition ranks.
+- Return a list of tuples containing the rank and
+  the original GameResult object.
+- Return an empty list if no results are available
+  for the requested difficulty.
+- Do not validate the difficulty.
+
+Private Static Methods:
+
+__filter_results(
+    results: list[GameResult],
+    difficulty: str
+) -> list[GameResult]
+
+- Return only results matching the requested difficulty.
+
+__sort_results(
+    results: list[GameResult]
+) -> list[GameResult]
+
+Sort results using the following priorities:
+
+1. Score descending.
+2. Elapsed time ascending.
+3. Attempts ascending.
+4. Player name alphabetically, case-insensitive.
+
+Preserve the original recording order when all sorting
+fields are identical.
+
+__assign_ranks(
+    results: list[GameResult]
+) -> list[tuple[int, GameResult]]
+
+- Determine ranks using score, elapsed time and attempts only.
+- Equal performances must share the same rank.
+- Use standard competition ranking, such as 1, 1, 3, 4.
+- Player names must not affect rank assignment.
+- Do not modify the original GameResult objects.
+
+Additional requirements:
+
+- Return all ranked results without limiting their number.
+- Keep JSON file operations outside Leaderboard.
+- Keep GUI sorting and pagination outside Leaderboard.
+- Do not recalculate scores.
+- Do not add additional methods, attributes or validation.
+- Do not modify existing modules.
+
+Unit Testing requirements:
+
+- Use pytest and unittest.mock.
+- Mock StorageManager and its load_results() method.
+- Use actual GameResult objects as test data.
+- Do not interact with real JSON files.
+
+Test the following scenarios:
+
+- Empty results.
+- No results for the requested difficulty.
+- A single result.
+- Filtering results by difficulty.
+- Independent rankings for different difficulties.
+- Score descending.
+- Elapsed time ascending when scores are equal.
+- Attempts ascending when scores and elapsed times are equal.
+- Correct sorting priority between ranking fields.
+- Equal performances sharing the same rank.
+- Multiple players sharing the same rank.
+- Multiple groups of tied results.
+- Correct competition ranking after ties.
+- Case-insensitive alphabetical ordering for equal performances.
+- Player names do not affect rank assignment.
+- Preserving recording order when all sorting fields are identical.
+- Returning all results without a limit.
+- Preserving the original GameResult objects.
+- Calling load_results() on every get_rankings() request.
+- Reflecting newly loaded results on subsequent requests.
+
+Do not implement GUI functionality.
+Do not review the implementation yet.
+Do not update AI_LOG.md.
+```
+
+**AI implementation.** ChatGPT implemented Leaderboard and wrote 20 pytest cases using real GameResult objects and mocked storage. All 20 passed.
+
+### Phase 3 — Code review
+
+**Review findings.** ChatGPT found no ranking defects and suggested a dedicated test for tied names differing only in letter case. ChatGPT verified separately that `ali`, `Ali` and `ALI` kept their recording order and shared first place. No code or test changes followed the review.
