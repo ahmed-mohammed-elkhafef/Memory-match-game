@@ -174,3 +174,74 @@ Return both files separately.
 **My review decisions.** I chose to normalize all whitespace and check relative numbering through the public `name` property. This lets the test run from any counter value. It does not verify the initial number.
 
 **AI revisions and verification.** After I approved the changes, ChatGPT updated normalization, removed `monkeypatch`, and added four whitespace cases. All 28 tests passed in both runs, first with a fresh counter and then after creating 12 anonymous players.
+
+## card.py and tests/test_card.py
+
+### Phase 1 — Design
+
+**My design.** I chose separate card objects for each pair. The board assigns position IDs after shuffling. Each card controls its own state and compares values. The game handles repeated selections and decides when to reveal, hide or mark cards as matched.
+
+**AI contribution.** ChatGPT explained how a write-once property protects the ID and recommended using TypeError for incorrect types, ValueError for invalid values and RuntimeError for operations the current state disallows. I adopted these choices.
+
+### Phase 2 — Implementation
+
+**Implementation prompt (revised to include my review decision)**
+
+```text
+Implement the Card class in memory_match/core/card.py
+and write its tests in tests/test_card.py using pytest.
+
+Import CardState from memory_match.enums.
+
+Use private attributes:
+- __card_id: int | None
+- __card_value: str
+- __card_state: CardState
+
+Constructor:
+- Accept card_value only.
+- Initialize card_id to None.
+- Initialize card_state to CardState.HIDDEN.
+
+Properties and validation:
+- card_id must be a positive integer.
+- Allow card_id assignment only once through a property setter.
+- Require card_value to be a string.
+- Strip leading and trailing whitespace and store the stripped value.
+- Reject the value if it is empty after stripping.
+- Do not check for file paths or file extensions.
+- Make card_value and card_state read-only.
+
+Methods:
+- reveal() -> CardState: HIDDEN to REVEALED.
+- hide() -> CardState: REVEALED to HIDDEN.
+- mark_matched() -> CardState: REVEALED to MATCHED.
+- matches(other_card: Card) -> bool: Compare card values.
+
+Exception handling:
+- Raise TypeError for incorrect data types.
+- Raise ValueError for invalid values.
+- Raise RuntimeError when reassigning card_id.
+- Raise RuntimeError for invalid state transitions.
+- Raise TypeError if matches receives a non-Card object.
+- Preserve the current state when an operation fails.
+
+Use type hints and docstrings.
+
+Write pytest tests covering initialization, validation,
+properties, valid and invalid state transitions, matching,
+exceptions and object independence. Verify that trimming
+preserves file extensions and path separators.
+
+Keep the implementation simple and do not add extra features.
+```
+
+**AI implementation.** ChatGPT generated both files. The original prompt required rejecting paths and extensions, so the first version used `PureWindowsPath`. ChatGPT also excluded booleans from valid IDs. All 35 initial tests passed.
+
+### Phase 3 — Code review
+
+**Review findings.** ChatGPT verified all three valid transitions and all six invalid transitions. On Python 3.12, the extension check rejected `apple.png` but accepted `apple.png.` because the trailing dot left the suffix empty.
+
+**My decision.** The board supplies the image names, so I chose to keep only the string type check, whitespace trimming and the non-empty requirement.
+
+**AI revisions and verification.** ChatGPT removed `PureWindowsPath` and replaced eight rejection cases with three tests confirming that extensions and path separators survive trimming. All 30 revised tests passed.
