@@ -1608,3 +1608,163 @@ Do not update AI_LOG.md.
 ### Phase 3 — Code review
 
 **Review findings.** ChatGPT found no ranking defects and suggested a dedicated test for tied names differing only in letter case. ChatGPT verified separately that `ali`, `Ali` and `ALI` kept their recording order and shared first place. No code or test changes followed the review.
+
+## tests/test_integration.py
+
+### Phase 1 — Design
+
+**My requirements and decisions.** I proposed testing complete rounds through JSON storage and ranking. ChatGPT identified where existing tests used prepared results or mocked storage. I approved testing incomplete rounds through `get_result()` and leaving duplicate-save prevention to the caller that handles round completion. Separate rounds may have identical results.
+
+### Phase 2 — Implementation
+
+**My implementation prompt.** ChatGPT drafted the prompt from my decisions. I submitted it as follows.
+
+```text
+Implement tests/test_integration.py.
+
+Use the existing project components:
+- Player
+- Card
+- Board
+- Game
+- GameStatistics
+- GameResult
+- calculate_score
+- StorageManager
+- Leaderboard
+
+General requirements:
+
+- Use pytest.
+- Use real project components without mocking their behavior.
+- Use pytest fixtures where appropriate.
+- Use tmp_path and monkeypatch to redirect
+  storage.RESULTS_FILE_PATH before creating any
+  StorageManager object.
+- Never modify the real results file.
+- Control time by mocking time.monotonic
+  in the game_statistics module.
+- Do not use real delays or sleep().
+- Do not depend on fixed card positions or random seeds.
+- Identify matching and mismatching cards dynamically
+  using their actual card values and IDs.
+- Use the public interfaces of the existing classes.
+- Use actual GameResult objects returned by game.get_result()
+  when saving completed games.
+- Use independently determined expected scores.
+- Use type hints, clear test names and concise docstrings.
+- Create reusable helper functions for identifying pairs,
+  selecting mismatching cards and completing games
+  where appropriate.
+- Do not require GUI or CLI.
+- Do not modify production code or existing test files.
+
+Implement the following integration scenarios:
+
+1. Complete Game and Persist Result
+
+- Parametrize the test for easy, medium and hard.
+- Complete each game without mismatches in 45 seconds.
+- Verify the following expected values:
+
+  easy:   6 attempts, 1000 score.
+  medium: 8 attempts, 1500 score.
+  hard:   12 attempts, 2000 score.
+
+- Verify that the game has ended and all pairs are matched.
+- Save the actual game result.
+- Create a new StorageManager instance.
+- Reload the saved result and verify all five fields.
+- Verify that the result appears at rank 1
+  in its corresponding difficulty.
+
+2. Mixed Gameplay and Final Score
+
+- Play an easy game with 6 matches and 5 mismatches.
+- Resolve every mismatch explicitly.
+- Complete the game in 120 seconds.
+- Verify 11 attempts, 6 matched pairs,
+  0 remaining pairs and a final score of 800.
+- Save the actual result and verify its values
+  after reloading and ranking.
+
+3. Restart During Gameplay
+
+- Parametrize the test for PLAYING and
+  WAITING_TO_HIDE_CARDS.
+- Perform a restart during each state.
+- Verify that the player and difficulty are preserved.
+- Verify that the timer, attempts and matched pairs reset.
+- Complete the new round.
+- Save its actual result.
+- Verify that only the completed round is stored
+  and that its statistics belong to the new round.
+
+4. Multiple Players and Multiple Rounds
+
+- Play and save the following actual games:
+
+  Gamal: easy, 6 attempts, 40 seconds, 1000 score.
+  Ahmed: easy, 7 attempts, 50 seconds, 1000 score.
+  Gamal: easy, 11 attempts, 70 seconds, 850 score.
+  Mona: medium, 8 attempts, 45 seconds, 1500 score.
+
+- Use the same temporary results file.
+- Verify that all four results are preserved
+  in recording order.
+- Verify that the same player can have multiple results.
+- Verify that an existing Leaderboard instance
+  reflects newly saved results on subsequent requests.
+
+5. Independent Difficulty Rankings
+
+- Play and save actual games for all three difficulties.
+- Use the same temporary results file.
+- Verify that each difficulty returns only
+  its corresponding results.
+- Verify that rankings start at 1 independently
+  for each difficulty.
+
+6. Ranking Priorities and Complete Ties
+
+- Play and save actual easy games producing
+  the following results:
+
+  Ahmed: 1000 score, 40 seconds, 6 attempts.
+  Gamal: 1000 score, 40 seconds, 6 attempts.
+  Mona: 1000 score, 40 seconds, 7 attempts.
+  Omar: 1000 score, 50 seconds, 6 attempts.
+  Ali: 900 score, 30 seconds, 11 attempts.
+
+- Save the results in a different order
+  from their expected ranking.
+- Verify the ranking order:
+  Ahmed, Gamal, Mona, Omar, Ali.
+- Verify competition ranks of 1, 1, 3, 4, 5.
+- Verify that alphabetical ordering does not
+  change the rank of tied players.
+
+7. Incomplete Game Result Protection
+
+- Parametrize the test for READY, PLAYING
+  and WAITING_TO_HIDE_CARDS.
+- Start with a previously saved completed game.
+- Verify that game.get_result() raises RuntimeError
+  for each incomplete state.
+- Verify that the previously stored results remain
+  unchanged.
+
+Do not implement duplicate-saving prevention.
+Do not add any other test scenarios.
+Do not add new production features or validation.
+Do not update AI_LOG.md.
+Do not perform a code review.
+```
+
+**AI implementation.** ChatGPT implemented seven scenarios covering 12 pytest cases using real game components, temporary JSON files and a controlled clock. All 12 passed.
+
+### Phase 3 — Code review
+
+**Review findings.** ChatGPT identified that `complete_game()` could attempt a mismatch with only one pair left and proposed separating the number of mistakes from the number of pairs.
+
+**Approved change.** I approved the proposal. ChatGPT updated the helper to resolve all outstanding mistakes while two pairs remain. Separate checks with 6 and 100 mistakes on Easy produced 12 and 106 attempts. All 312 tests passed after the change.
