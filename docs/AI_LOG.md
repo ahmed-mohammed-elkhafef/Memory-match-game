@@ -566,3 +566,180 @@ Testing Constraints:
 **My proposed solution and decision.** I brought up applying both `strip()` and `lower()` to card values. ChatGPT clarified that Board previously applied both operations only to difficulty and that Card stripped outer whitespace. I approved normalizing filenames in Board before duplicate detection and random selection. I accepted ChatGPT's recommendation to keep the existing Card test because it checks Card independently.
 
 **AI implementation and verification.** ChatGPT added four regression cases covering whitespace, case differences, both together and the values passed to sampling. All four failed before the fix. ChatGPT updated `Board.__generate_cards()` and left Card and its tests unchanged. All 54 board cases and all 127 tests in the full suite passed after the fix.
+
+## game_statistics.py and tests/test_game_statistics.py
+
+### Phase 1 — Design
+
+**My original design.** I chose a separate GameStatistics class to track attempts, pairs and elapsed time. I decided to store remaining pairs and calculate matched pairs from the total so the two counts stay consistent. GameStatistics measures time with `time.monotonic()`, the GUI refreshes the display and scoring stays separate.
+
+**AI assistance and my decisions.** ChatGPT compared passing a Board object with passing its pair count and explained the trade-offs between separate and combined counter methods. I chose to pass `Board.total_pairs` without repeating validation, expose read-only properties, use separate counter methods and return elapsed time in whole seconds. Game controls the timer and prevents counter updates before play starts. I chose to block further attempts as soon as the last pair is matched because there could be a delay before Game stops the timer. I also chose to require Game to stop a running timer before resetting the same statistics object.
+
+### Phase 2 — Implementation
+
+**My implementation prompt.** ChatGPT helped me turn the agreed decisions into the prompt I submitted below.
+
+```text
+Implement the GameStatistics class in
+memory_match/core/game_statistics.py
+and its unit tests in tests/test_game_statistics.py.
+
+Requirements:
+
+1. General Design
+
+- Create a separate GameStatistics class.
+- Use private attributes with double underscores.
+- Use read-only properties without setters.
+- Use type hints and English docstrings.
+- Import and use time.monotonic() for timing.
+- Do not implement scoring, game logic, GUI logic,
+  card selection or board management.
+
+2. Constructor
+
+- Accept total_pairs: int as the only parameter
+  besides self.
+- Do not validate total_pairs.
+- Store total_pairs in __total_pairs.
+- Initialize the statistics using reset().
+- Ensure reset() works correctly during initialization.
+
+3. Private Attributes
+
+- __total_pairs: int
+- __remaining_pairs: int
+- __attempts: int
+- __start_time: float | None
+- __end_time: float | None
+
+4. Read-only Properties
+
+- total_pairs -> int
+  Return the total number of pairs.
+
+- remaining_pairs -> int
+  Return the remaining number of pairs.
+
+- attempts -> int
+  Return the number of attempts.
+
+- matched_pairs -> int
+  Calculate dynamically by subtracting
+  remaining_pairs from total_pairs.
+  Do not store matched_pairs separately.
+
+- elapsed_time -> int
+  Return 0 before the timer starts.
+  While running, calculate the difference between
+  time.monotonic() and the start time.
+  After stopping, calculate the difference between
+  the end time and the start time.
+  Return whole seconds by truncating the fractional
+  part without rounding.
+  Do not store elapsed_time separately.
+
+5. Public Methods
+
+start_timer() -> None
+
+- Record the current monotonic time as the start time.
+- Raise RuntimeError if the timer is already running.
+- Raise RuntimeError if the timer has already stopped
+  and reset() has not been called.
+
+stop_timer() -> None
+
+- Record the current monotonic time as the end time.
+- Raise RuntimeError if the timer has not started.
+- Raise RuntimeError if the timer has already stopped.
+
+increment_attempts() -> None
+
+- Increase attempts by one.
+- Raise RuntimeError if remaining_pairs is zero.
+- Do not validate whether the timer has started.
+
+decrement_remaining_pairs() -> None
+
+- Decrease remaining_pairs by one.
+- Raise RuntimeError if remaining_pairs is already zero.
+- Do not validate whether the timer has started.
+- Do not automatically stop the timer.
+
+reset() -> None
+
+- Raise RuntimeError if the timer is currently running.
+- Keep total_pairs unchanged.
+- Set remaining_pairs to total_pairs.
+- Set attempts to zero.
+- Set start_time to None.
+- Set end_time to None.
+- Allow the timer to start again after resetting.
+
+6. Unit Testing
+
+Use pytest to test the following cases:
+
+Initialization:
+- Verify all initial property values.
+- Test total_pairs values of 6, 8 and 12.
+
+Encapsulation:
+- Verify that all public properties are read-only.
+
+Attempts and Pairs:
+- Verify incrementing attempts.
+- Verify decrementing remaining pairs.
+- Verify that matched_pairs is calculated dynamically.
+- Verify that remaining_pairs cannot become negative.
+- Verify that attempts cannot increase when
+  remaining_pairs reaches zero, even if the timer
+  is still running.
+
+Timer:
+- Verify elapsed_time is zero before starting.
+- Verify elapsed_time while the timer is running.
+- Verify fractional seconds are truncated.
+- Verify elapsed_time remains unchanged after stopping.
+- Verify starting the timer twice raises RuntimeError.
+- Verify stopping before starting raises RuntimeError.
+- Verify stopping twice raises RuntimeError.
+- Verify starting after stopping without reset
+  raises RuntimeError.
+
+Reset:
+- Verify all statistics return to their initial values.
+- Verify total_pairs remains unchanged.
+- Verify resetting while the timer is running
+  raises RuntimeError.
+- Verify the timer can start again after resetting.
+
+Testing Requirements:
+- Use pytest.mark.parametrize for similar test cases.
+- Use pytest.raises for exception testing.
+- Mock time.monotonic() to control time during tests.
+- Do not use time.sleep() or real delays.
+- Test through the public interface.
+
+7. Restrictions
+
+- Do not add any additional attributes, properties,
+  methods, validation or functionality.
+- Do not introduce dependencies on other project classes.
+- Do not modify any existing project files.
+- Do not update AI_LOG.md.
+- Do not perform a code review.
+- Ask for clarification before implementing anything
+  ambiguous.
+```
+
+**AI implementation.** ChatGPT implemented GameStatistics and wrote 18 pytest cases using a mocked clock. All 18 passed.
+
+### Phase 3 — Code review
+
+**Review finding.** ChatGPT identified a gap in the elapsed time test. It temporarily made the property return equivalent float values in memory and confirmed that all 18 cases still passed because Python considers values such as `3` and `3.0` equal.
+
+**My proposed solution and decision.** I proposed checking the return type alongside the value. ChatGPT explained the difference between `isinstance()` and an exact type check. I chose `type(stats.elapsed_time) is int` to require an integer and exclude booleans.
+
+**AI implementation and verification.** ChatGPT added three assertions to the existing `test_elapsed_time()` case, covering the timer before starting, while running and after stopping. It verified that each assertion caught a simulated float return in its respective state. All 18 cases passed with the original class unchanged.
