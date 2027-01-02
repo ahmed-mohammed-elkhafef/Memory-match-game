@@ -1768,3 +1768,153 @@ Do not perform a code review.
 **Review findings.** ChatGPT identified that `complete_game()` could attempt a mismatch with only one pair left and proposed separating the number of mistakes from the number of pairs.
 
 **Approved change.** I approved the proposal. ChatGPT updated the helper to resolve all outstanding mistakes while two pairs remain. Separate checks with 6 and 100 mistakes on Easy produced 12 and 106 attempts. All 312 tests passed after the change.
+
+## 14 - GUI Implementation
+
+### 14.1 - theme.py
+
+```text
+Implement memory_match/interfaces/theme.py.
+
+Centralize the Monsters, Inc. color palette and shared Tkinter ttk styles.
+Use Fredoka for headings and Nunito Sans for body text when installed, with suitable fallback fonts.
+Configure frames, labels, title labels, buttons, hover and pressed states, and leaderboard table styles.
+```
+
+### 14.2 - asset_manager.py
+
+```text
+Implement memory_match/interfaces/asset_manager.py.
+
+Implement an AssetManager using pathlib and Pillow.
+Resolve assets relative to the project root and validate configured card images, logo, card back and backgrounds.
+Cache original images and resized PhotoImage objects; bound the resized image cache.
+Support aspect-ratio-preserving containment, background cropping and horizontal compression for flip animation.
+Provide labeled fallback images for missing or unreadable assets.
+```
+
+### 14.3 - audio_manager.py
+
+```text
+Implement memory_match/interfaces/audio_manager.py.
+
+Implement an AudioManager using optional pygame.mixer initialization.
+Load menu_theme.mp3 and numbered MP3 sound effects from the existing assets.
+Maintain independent music and effects toggles and volume settings during the session.
+Loop music outside gameplay, stop it during gameplay and avoid unnecessary restarts.
+Play numbered effects on request and release mixer resources on shutdown.
+Allow the application to run when audio initialization fails.
+```
+
+### 14.4 - screens/__init__.py
+
+```text
+Implement memory_match/interfaces/screens/__init__.py.
+
+Implement a reusable Screen base class derived from ttk.Frame.
+Provide a shared title, button creation helper, main-menu navigation helper and close lifecycle hook.
+```
+
+### 14.5 - screens/main_menu.py
+
+```text
+Implement memory_match/interfaces/screens/main_menu.py.
+
+Implement the MainMenu screen using the shared Screen class.
+Display the existing logo and buttons for New Game, Leaderboard, Settings, How to Play and Exit.
+Delegate navigation and exit handling to the application controller.
+```
+
+### 14.6 - screens/game_setup.py
+
+```text
+Implement memory_match/interfaces/screens/game_setup.py.
+
+Implement the GameSetup screen with an optional player-name entry and difficulty radio buttons generated from DIFFICULTY_SETTINGS.
+Default to easy and display configured board dimensions.
+Create Player and Game objects through their existing public interfaces.
+Display validation errors without crashing and navigate to gameplay on success.
+Provide navigation back to the main menu.
+```
+
+### 14.7 - screens/gameplay.py
+
+```text
+Implement memory_match/interfaces/screens/gameplay.py.
+
+Implement the Gameplay screen using the existing Game public API.
+Build the card grid dynamically from the board and size cards according to the available window dimensions.
+Render hidden, revealed and matched cards using existing images and distinguish matched cards visually.
+Display player name, difficulty, elapsed time, attempts, matched pairs, remaining pairs and current score.
+Refresh statistics approximately once per second using Tkinter after().
+Route all selections through Game.select_card() and respond to SelectionResult values without directly mutating cards.
+Animate valid selections with non-blocking horizontal image compression and expansion.
+Schedule mismatch resolution using MISMATCH_DELAY_MS and the existing game method.
+Track callback identifiers and use a generation token to prevent stale callbacks after restart or navigation.
+Play effect 1 for the first match, effect 2 for mismatches, effect 3 for consecutive matches and effect 4 for victory.
+Reset the streak on mismatch or restart.
+Save completed results once through StorageManager, report save failures and navigate to the results screen.
+Confirm restart or abandonment of unfinished games; cancel pending callbacks before rebuilding or leaving the screen.
+```
+
+### 14.8 - screens/results.py
+
+```text
+Implement memory_match/interfaces/screens/results.py.
+
+Implement the Results screen using the completed GameResult supplied by the application.
+Display final score, player name, difficulty, attempts, elapsed time in MM:SS format and save status.
+Provide Play Again, Leaderboard and Main Menu navigation.
+Do not recalculate or save the result again.
+```
+
+### 14.9 - screens/leaderboard.py
+
+```text
+Implement memory_match/interfaces/screens/leaderboard.py.
+
+Implement the LeaderboardScreen using the existing Leaderboard API.
+Provide difficulty radio buttons using canonical configuration keys.
+Display rank, player, attempts, elapsed time and score in a scrollable ttk.Treeview.
+Refresh rankings when opened or when the difficulty changes.
+Display an empty-state message or a file-read error message as appropriate.
+Do not duplicate sorting or ranking logic.
+```
+
+### 14.10 - screens/settings.py
+
+```text
+Implement memory_match/interfaces/screens/settings.py.
+
+Implement the Settings screen with independent music and sound-effect toggles and volume sliders.
+Provide a fullscreen toggle and apply changes immediately through the application and AudioManager.
+Retain settings during the current application session and display an audio-unavailable message when necessary.
+Provide navigation back to the main menu.
+```
+
+### 14.11 - screens/how_to_play.py
+
+```text
+Implement memory_match/interfaces/screens/how_to_play.py.
+
+Implement the HowToPlay screen explaining card selection, matching, mismatch delay, attempt counting and timer behavior.
+Display difficulty dimensions, starting scores and penalty thresholds using existing configuration constants.
+Explain the highest applicable penalty bands, extra attempts and leaderboard tie-breaking rules.
+Provide navigation back to the main menu.
+```
+
+### 14.12 - gui.py
+
+```text
+Implement memory_match/interfaces/gui.py.
+
+Implement the Application controller using a single Tkinter root window.
+Initialize shared theme, assets, audio, storage and leaderboard resources.
+Manage navigation between all seven screens and destroy previous screens after calling their close hooks.
+Use the existing menu and gameplay backgrounds and debounce background resizing.
+Enable fullscreen by default, support Escape and F11, and provide a minimum window size.
+Warn about missing required image assets.
+Synchronize background music with screen transitions.
+Support replay using the existing player and difficulty.
+Confirm application exit, preserve completed results, cancel pending callbacks and release audio resources before destroying the root.
+```
