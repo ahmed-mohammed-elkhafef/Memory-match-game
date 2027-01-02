@@ -1918,3 +1918,38 @@ Synchronize background music with screen transitions.
 Support replay using the existing player and difficulty.
 Confirm application exit, preserve completed results, cancel pending callbacks and release audio resources before destroying the root.
 ```
+
+### 14.13 - GUI integration prompt (consolidated from the final interface)
+
+```text
+Work inside memory_match/interfaces/ and preserve the existing game and storage APIs.
+Use a single Tk root and switch between the seven screens. Share the theme, image cache and audio manager across screens.
+Keep resizing and card flips responsive. Cancel pending work when restarting or leaving a screen.
+Confirm the player and difficulty before starting. Stop menu music for gameplay and distinguish first matches, streaks, misses and victory with separate effects.
+Freeze the board after the final match. Keep the result pending until the player selects Next, save it once, then show the result and save status.
+Refresh the scrollable leaderboard when the player changes difficulty. Keep ranking rules in the existing Leaderboard class.
+```
+
+### 14.14 - screens/base.py (consolidated)
+
+```text
+Implement memory_match/interfaces/screens/base.py.
+
+Create a shared BaseScreen using a Tkinter frame and canvas. Manage show and hide events, debounce resize events, track scheduled callbacks and invalidate stale work. Provide shared drawing helpers for backgrounds, panels, text, icons and buttons.
+```
+
+### 14.15 - screens/widgets.py (consolidated)
+
+```text
+Implement memory_match/interfaces/screens/widgets.py.
+
+Build reusable canvas buttons, toggles, sliders and a scrollable list. Handle hover, press, release, drag and mouse-wheel events where applicable. Clean up bindings and canvas items when controls are destroyed.
+```
+
+### 14.16 - formatting.py (consolidated)
+
+```text
+Implement memory_match/interfaces/formatting.py.
+
+Share a format_duration helper across gameplay, results and leaderboard screens. Display elapsed seconds as zero-padded MM:SS, handle invalid or negative values as zero, and keep the helper independent of Tkinter.
+```
